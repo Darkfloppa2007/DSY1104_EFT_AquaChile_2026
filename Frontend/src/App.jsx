@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Routes, Route, Link, Navigate, useNavigate } from "react-router";
 import AppNavbar from "./components/AppNavbar";
+import TutorialGuiadoModal from "./components/TutorialGuiadoModal";
 import DashboardPage from "./pagues/DashboardPage";
 import CandidatosPage from "./pagues/CandidatosPage";
 import NuevaSolicitudPage from "./pagues/NuevaSolicitudPage";
@@ -28,11 +29,31 @@ function RutaProtegida({ usuario, children }) {
 function App() {
   const [solicitudes, setSolicitudes] = useState(SOLICITUDES_INICIALES);
   const [usuario, setUsuario] = useState(() => getCurrentUser());
+  const [mostrarTutorial, setMostrarTutorial] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!usuario) {
+      setMostrarTutorial(false);
+      return;
+    }
+    const claveTutorial = `tutorial_visto_${usuario.correo || usuario.rol}`;
+    if (!localStorage.getItem(claveTutorial)) {
+      setMostrarTutorial(true);
+    }
+  }, [usuario]);
+
+  const cerrarTutorial = () => {
+    if (usuario) {
+      const claveTutorial = `tutorial_visto_${usuario.correo || usuario.rol}`;
+      localStorage.setItem(claveTutorial, "true");
+    }
+    setMostrarTutorial(false);
+  };
 
   const handleLoginSuccess = (usuarioLogueado) => {
     setUsuario(usuarioLogueado);
-    navigate("/solicitudes");
+    navigate(usuarioLogueado?.rol === "JEFATURA" ? "/dashboard" : "/solicitudes");
   };
 
   const esSoloLectura = usuario?.rol === "JEFATURA";
@@ -40,6 +61,7 @@ function App() {
   const handleLogout = () => {
     clearSession();
     setUsuario(null);
+    setMostrarTutorial(false);
     navigate("/ofertas");
   };
 
@@ -93,12 +115,20 @@ function App() {
           Portal de ofertas públicas
         </Link>
 
-        <div className="d-flex align-items-center gap-3">
+        <div className="d-flex align-items-center gap-2 gap-md-3">
           {usuario ? (
             <>
               <span className="small text-secondary">
                 Sesión: <strong>{usuario.nombre || usuario.correo}</strong> ({usuario.rol})
               </span>
+              <button
+                type="button"
+                className="btn btn-outline-primary btn-sm"
+                onClick={() => setMostrarTutorial(true)}
+                aria-label="Abrir tutorial guiado"
+              >
+                ? Tutorial
+              </button>
               <button
                 type="button"
                 className="btn btn-outline-danger btn-sm"
@@ -114,6 +144,12 @@ function App() {
           )}
         </div>
       </div>
+
+      <TutorialGuiadoModal
+        visible={mostrarTutorial}
+        rol={usuario?.rol}
+        onCerrar={cerrarTutorial}
+      />
 
       <Routes>
         <Route

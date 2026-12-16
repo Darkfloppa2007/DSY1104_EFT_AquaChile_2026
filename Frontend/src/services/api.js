@@ -72,10 +72,24 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify({ correo, password })
     }),
-  loginEntraId: ({ correo, nombre = "", rol = "JEFATURA" }) =>
-    request("/auth/entra-id/login", {
+  loginEntraId: ({ correo, nombre = "", rol = "JEFATURA" } = {}) =>
+    request("/auth/entra-id", {
       method: "POST",
       body: JSON.stringify({ correo, nombre, rol })
+    })
+};
+
+export const agendaApi = {
+  obtener: (solicitudId) => request(`/solicitudes/${solicitudId}/agenda`),
+  agendar: (solicitudId, fechaHora, duracionMinutos = 45) =>
+    request(`/solicitudes/${solicitudId}/agenda`, {
+      method: "POST",
+      body: JSON.stringify({ fechaHora, duracionMinutos })
+    }),
+  reprogramar: (solicitudId, fechaHora, duracionMinutos = 45) =>
+    request(`/solicitudes/${solicitudId}/agenda`, {
+      method: "PUT",
+      body: JSON.stringify({ fechaHora, duracionMinutos })
     })
 };
 
@@ -110,27 +124,6 @@ export const ofertasApi = {
 export const postulacionesApi = {
   listarTodas: () => request("/postulaciones"),
   obtenerPorId: (id) => request(`/postulaciones/${id}`),
-  subirInformePsicolaboral: (postulacionId, archivo) => {
-    const formData = new FormData();
-    formData.append("archivo", archivo);
-    return request(`/postulaciones/${postulacionId}/informe-psicolaboral`, {
-      method: "POST",
-      body: formData
-    });
-  },
-  descargarInformeBlob: (postulacionId) =>
-    requestBlob(`/postulaciones/${postulacionId}/informe-psicolaboral`),
-  subirTranscripcion: (postulacionId, archivo, autorizada) => {
-    const formData = new FormData();
-    formData.append("archivo", archivo);
-    formData.append("autorizada", String(Boolean(autorizada)));
-    return request(`/postulaciones/${postulacionId}/transcripcion`, {
-      method: "POST",
-      body: formData
-    });
-  },
-  descargarTranscripcionBlob: (postulacionId) =>
-    requestBlob(`/postulaciones/${postulacionId}/transcripcion`),
   crearConCv: ({ ofertaId, nombreCompleto, origen, correo, telefono, archivoCv }) => {
     const formData = new FormData();
     formData.append("ofertaId", ofertaId);
@@ -145,11 +138,35 @@ export const postulacionesApi = {
       body: formData
     });
   },
-  actualizarEstado: (id, estadoPostulacion) =>
-    request(`/postulaciones/${id}/estado`, {
+  subirInformePsicolaboral: (id, archivo) => {
+    const formData = new FormData();
+    formData.append("archivo", archivo);
+    return request(`/postulaciones/${id}/informe-psicolaboral`, {
+      method: "POST",
+      body: formData
+    });
+  },
+  subirTranscripcion: (id, archivo, consentimiento = true) => {
+    const formData = new FormData();
+    formData.append("archivo", archivo);
+    formData.append("consentimiento", String(consentimiento));
+    return request(`/postulaciones/${id}/transcripcion`, {
+      method: "POST",
+      body: formData
+    });
+  },
+  descargarInformeBlob: (id) =>
+    requestBlob(`/postulaciones/${id}/informe-psicolaboral`),
+  descargarTranscripcionBlob: (id) =>
+    requestBlob(`/postulaciones/${id}/transcripcion`),
+  actualizarEstado: (id, payload) => {
+    const body =
+      typeof payload === "string" ? { estadoPostulacion: payload } : payload;
+    return request(`/postulaciones/${id}/estado`, {
       method: "PATCH",
-      body: JSON.stringify({ estadoPostulacion })
-    }),
+      body: JSON.stringify(body)
+    });
+  },
   urlDescargaCv: (postulanteId) => `${BASE_URL}/postulaciones/postulantes/${postulanteId}/cv`,
   descargarCvBlob: (postulanteId) =>
     requestBlob(`/postulaciones/postulantes/${postulanteId}/cv`)
@@ -177,18 +194,3 @@ export const solicitudesApi = {
       method: "DELETE"
     })
 };
-
-export const agendaApi = {
-  obtener: (solicitudId) => request(`/solicitudes/${solicitudId}/agenda`),
-  agendar: (solicitudId, fechaHoraInicio, duracionMinutos = 45) =>
-    request(`/solicitudes/${solicitudId}/agenda`, {
-      method: "POST",
-      body: JSON.stringify({ fechaHoraInicio, duracionMinutos }),
-    }),
-  reprogramar: (solicitudId, fechaHoraInicio, duracionMinutos = 45) =>
-    request(`/solicitudes/${solicitudId}/agenda/reprogramar`, {
-      method: "PUT",
-      body: JSON.stringify({ fechaHoraInicio, duracionMinutos }),
-    }),
-};
-

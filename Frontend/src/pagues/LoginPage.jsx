@@ -8,7 +8,6 @@ export default function LoginPage({ onLoginSuccess }) {
   const [rolEntraId, setRolEntraId] = useState("JEFATURA");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [loadingEntra, setLoadingEntra] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -29,12 +28,12 @@ export default function LoginPage({ onLoginSuccess }) {
 
   async function handleEntraIdLogin() {
     setError("");
-    setLoadingEntra(true);
+    setLoading(true);
     try {
-      const correoObjetivo = correo.trim() || "jefatura@acuachile.cl";
+      const nombreBase = correo.includes("@") ? correo.split("@")[0] : correo;
       const data = await authApi.loginEntraId({
-        correo: correoObjetivo,
-        nombre: correoObjetivo.split("@")[0],
+        correo,
+        nombre: nombreBase,
         rol: rolEntraId
       });
       saveSession(data.token, data.usuario);
@@ -42,9 +41,9 @@ export default function LoginPage({ onLoginSuccess }) {
         onLoginSuccess(data.usuario);
       }
     } catch (err) {
-      setError(err.message || "Error al iniciar sesión con Microsoft Entra ID");
+      setError(err.message || "Error al autenticar con Microsoft Entra ID");
     } finally {
-      setLoadingEntra(false);
+      setLoading(false);
     }
   }
 
@@ -73,41 +72,31 @@ export default function LoginPage({ onLoginSuccess }) {
             required
           />
         </div>
-        <button
-          type="submit"
-          className="btn btn-primary w-100"
-          disabled={loading || loadingEntra}
-        >
+        <button type="submit" className="btn btn-primary w-100" disabled={loading}>
           {loading ? "Ingresando..." : "Iniciar sesión"}
         </button>
 
-        <hr className="my-3" />
+        <hr />
 
         <div className="mb-2">
-          <label className="form-label small text-secondary mb-1">
-            Perfil simulado Entra ID (si el correo no existe en BD)
-          </label>
+          <label className="form-label">Rol Microsoft Entra ID</label>
           <select
-            className="form-select form-select-sm"
+            className="form-select"
             value={rolEntraId}
             onChange={(e) => setRolEntraId(e.target.value)}
-            disabled={loading || loadingEntra}
           >
-            <option value="JEFATURA">Jefatura (Solo lectura)</option>
-            <option value="EVALUADOR">Evaluador</option>
-            <option value="ANALISTA_RECLUTAMIENTO">Analista de Reclutamiento</option>
+            <option value="JEFATURA">JEFATURA</option>
+            <option value="EVALUADOR">EVALUADOR</option>
+            <option value="ANALISTA_RECLUTAMIENTO">ANALISTA_RECLUTAMIENTO</option>
           </select>
         </div>
-
         <button
           type="button"
           className="btn btn-outline-dark w-100"
-          disabled={loading || loadingEntra}
+          disabled={loading}
           onClick={handleEntraIdLogin}
         >
-          {loadingEntra
-            ? "Conectando con Microsoft Entra ID..."
-            : "Continuar con Microsoft Entra ID"}
+          Continuar con Microsoft Entra ID
         </button>
       </form>
     </div>

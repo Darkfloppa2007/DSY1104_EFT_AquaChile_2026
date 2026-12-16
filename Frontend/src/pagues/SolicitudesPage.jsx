@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { iaApi, ofertasApi, postulacionesApi, solicitudesApi } from "../services/api";
 import { FAMILIAS_CARGO } from "../data/acuachileData";
-import AgendaMeetBlock from "../components/AgendaMeetBlock";
 
 const CARGOS_EXCEL_BASE = [
   { id: "excel-1", cargo: "Líder Desarrollo Producción", familiaCargo: "Profesional A" },
@@ -53,11 +52,6 @@ function SolicitudesPage() {
   const [estadoFiltro, setEstadoFiltro] = useState("Todos");
   const [familiaFiltro, setFamiliaFiltro] = useState("Todas");
 
-  const [autorizacionTranscripcion, setAutorizacionTranscripcion] = useState(false);
-  const [subiendoDocumento, setSubiendoDocumento] = useState(false);
-  const [mensajeExpediente, setMensajeExpediente] = useState("");
-  const [errorExpediente, setErrorExpediente] = useState("");
-
   const [solicitudFicha, setSolicitudFicha] = useState(null);
   const [pidiendoConfirmacion, setPidiendoConfirmacion] = useState(false);
   const [textoConfirmacion, setTextoConfirmacion] = useState("");
@@ -89,91 +83,6 @@ function SolicitudesPage() {
       );
     } finally {
       setCargandoIa(false);
-    }
-  };
-
-  const descargarArchivoBlob = async (fetcher, nombrePorDefecto) => {
-    setErrorExpediente("");
-    setMensajeExpediente("");
-    try {
-      const blob = await fetcher();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = nombrePorDefecto;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (err) {
-      setErrorExpediente(err.message || "No se pudo descargar el documento.");
-    }
-  };
-
-  const handleSubirInforme = async (e) => {
-    const archivo = e.target.files?.[0];
-    e.target.value = "";
-    if (!archivo || !postulacionIdFicha) return;
-
-    setSubiendoDocumento(true);
-    setErrorExpediente("");
-    setMensajeExpediente("");
-    try {
-      const postulacionActualizada =
-        await postulacionesApi.subirInformePsicolaboral(
-          postulacionIdFicha,
-          archivo
-        );
-      setSolicitudFicha((prev) =>
-        prev ? { ...prev, postulacion: postulacionActualizada } : prev
-      );
-      setMensajeExpediente(
-        `Informe psicolaboral "${archivo.name}" guardado en la carpeta privada.`
-      );
-      await cargarDatos();
-    } catch (err) {
-      setErrorExpediente(
-        err.message || "No se pudo guardar el informe psicolaboral."
-      );
-    } finally {
-      setSubiendoDocumento(false);
-    }
-  };
-
-  const handleSubirTranscripcion = async (e) => {
-    const archivo = e.target.files?.[0];
-    e.target.value = "";
-    if (!archivo || !postulacionIdFicha) return;
-
-    if (!autorizacionTranscripcion) {
-      setErrorExpediente(
-        "Debes marcar la autorización explícita antes de almacenar o usar la transcripción de la entrevista."
-      );
-      return;
-    }
-
-    setSubiendoDocumento(true);
-    setErrorExpediente("");
-    setMensajeExpediente("");
-    try {
-      const postulacionActualizada = await postulacionesApi.subirTranscripcion(
-          postulacionIdFicha,
-          archivo,
-          autorizacionTranscripcion
-      );
-      setSolicitudFicha((prev) =>
-        prev ? { ...prev, postulacion: postulacionActualizada } : prev
-      );
-      setMensajeExpediente(
-        `Transcripción/anotaciones "${archivo.name}" almacenada con autorización.`
-      );
-      await cargarDatos();
-    } catch (err) {
-      setErrorExpediente(
-        err.message || "No se pudo guardar la transcripción."
-      );
-    } finally {
-      setSubiendoDocumento(false);
     }
   };
 
@@ -361,11 +270,6 @@ function SolicitudesPage() {
     setError("");
     setAnalisisIa(null);
     setErrorIa("");
-    setAutorizacionTranscripcion(
-      Boolean(sol?.postulacion?.autorizacionTranscripcion)
-    );
-    setMensajeExpediente("");
-    setErrorExpediente("");
   };
 
   const cerrarFicha = () => {
@@ -374,9 +278,6 @@ function SolicitudesPage() {
     setTextoConfirmacion("");
     setAnalisisIa(null);
     setErrorIa("");
-    setAutorizacionTranscripcion(false);
-    setMensajeExpediente("");
-    setErrorExpediente("");
   };
 
   const handleConfirmarEliminar = async () => {
@@ -832,7 +733,6 @@ function SolicitudesPage() {
                     <strong>Observaciones:</strong>{" "}
                     {solicitudFicha.observaciones || "Sin observaciones."}
                   </p>
-                  
 
                   <div className="border rounded p-3 bg-light">
                     <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
@@ -918,184 +818,6 @@ function SolicitudesPage() {
                         </p>
                       </div>
                     )}
-                  </div>
-                  
-                  <AgendaMeetBlock
-                    solicitudId={solicitudFicha.id}
-                    esSoloLectura={esSoloLectura}
-                  />
-                  
-                  <div className="border rounded p-3 bg-light mt-3 mb-3">
-                    <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                      <div>
-                        <h6 className="fw-bold mb-0">
-                          Expediente y carpeta privada del postulante
-                        </h6>
-                        <small className="text-secondary">
-                          Carpeta:{" "}
-                          <code>
-                            {solicitudFicha.postulacion?.carpetaExpedienteId ||
-                              solicitudFicha.postulacion?.postulante?.cvCarpetaId ||
-                              "Sin carpeta asignada"}
-                          </code>
-                        </small>
-                      </div>
-                      <span className="badge bg-white text-dark border">
-                        Acceso restringido · Uso con datos ficticios
-                      </span>
-                    </div>
-
-                    {mensajeExpediente && (
-                      <div className="alert alert-success py-2 small mb-2">
-                        {mensajeExpediente}
-                      </div>
-                    )}
-                    {errorExpediente && (
-                      <div className="alert alert-danger py-2 small mb-2">
-                        {errorExpediente}
-                      </div>
-                    )}
-
-                    <div className="row g-2 mt-1">
-                      <div className="col-12 col-md-4">
-                        <div className="p-2 bg-white border rounded h-100 d-flex flex-column justify-content-between">
-                          <div>
-                            <div className="small fw-semibold">CV</div>
-                            <div className="small text-secondary mb-2">
-                              {solicitudFicha.postulacion?.cvRutaArchivo ||
-                              solicitudFicha.postulacion?.postulante?.cvRutaArchivo
-                                ? "Respaldado en carpeta"
-                                : "Sin CV registrado"}
-                            </div>
-                          </div>
-                          {solicitudFicha.postulacion?.postulante?.id && (
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-secondary"
-                              onClick={() =>
-                                descargarArchivoBlob(
-                                  () =>
-                                    postulacionesApi.descargarCvBlob(
-                                      solicitudFicha.postulacion.postulante.id
-                                    ),
-                                  `cv_postulante_${solicitudFicha.postulacion.postulante.id}.pdf`
-                                )
-                              }
-                            >
-                              Descargar CV
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="col-12 col-md-4">
-                        <div className="p-2 bg-white border rounded h-100 d-flex flex-column justify-content-between">
-                          <div>
-                            <div className="small fw-semibold">
-                              Informe psicolaboral
-                            </div>
-                            <div className="small text-secondary mb-2">
-                              {solicitudFicha.postulacion?.informePsicolaboralRuta
-                                ? "Informe guardado"
-                                : "Pendiente de adjuntar"}
-                            </div>
-                          </div>
-                          <div className="d-flex flex-wrap gap-1">
-                            <label className="btn btn-sm btn-outline-primary mb-0">
-                              {subiendoDocumento ? "Subiendo..." : "Subir informe"}
-                              <input
-                                type="file"
-                                accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
-                                hidden
-                                disabled={subiendoDocumento || !postulacionIdFicha}
-                                onChange={handleSubirInforme}
-                              />
-                            </label>
-                            {solicitudFicha.postulacion?.informePsicolaboralRuta && (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline-secondary"
-                                onClick={() =>
-                                  descargarArchivoBlob(
-                                    () =>
-                                      postulacionesApi.descargarInformeBlob(
-                                        postulacionIdFicha
-                                      ),
-                                    `informe_psicolaboral_${postulacionIdFicha}.pdf`
-                                  )
-                                }
-                              >
-                                Descargar
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="col-12 col-md-4">
-                        <div className="p-2 bg-white border rounded h-100 d-flex flex-column justify-content-between">
-                          <div>
-                            <div className="small fw-semibold">
-                              Anotaciones / Transcripción entrevista
-                            </div>
-                            <div className="form-check my-1">
-                              <input
-                                id={`auth-trans-${postulacionIdFicha || "ficha"}`}
-                                type="checkbox"
-                                className="form-check-input"
-                                checked={autorizacionTranscripcion}
-                                onChange={(e) =>
-                                  setAutorizacionTranscripcion(e.target.checked)
-                                }
-                              />
-                              <label
-                                htmlFor={`auth-trans-${postulacionIdFicha || "ficha"}`}
-                                className="form-check-label small"
-                              >
-                                Autorización registrada para uso/consulta
-                              </label>
-                            </div>
-                            <div className="small text-secondary mb-2">
-                              {solicitudFicha.postulacion?.transcripcionEntrevistaRuta
-                                ? "Transcripción respaldada"
-                                : "Sin transcripción"}
-                            </div>
-                          </div>
-
-                          <div className="d-flex flex-wrap gap-1">
-                            <label className="btn btn-sm btn-outline-primary mb-0">
-                              {subiendoDocumento
-                                ? "Subiendo..."
-                                : "Subir transcripción"}
-                              <input
-                                type="file"
-                                accept=".pdf,.doc,.docx,.txt,.png,.jpg,.jpeg"
-                                hidden
-                                disabled={subiendoDocumento || !postulacionIdFicha}
-                                onChange={handleSubirTranscripcion}
-                              />
-                            </label>
-                            {solicitudFicha.postulacion?.transcripcionEntrevistaRuta && (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-outline-secondary"
-                                onClick={() =>
-                                  descargarArchivoBlob(
-                                    () =>
-                                      postulacionesApi.descargarTranscripcionBlob(
-                                        postulacionIdFicha
-                                      ),
-                                    `transcripcion_entrevista_${postulacionIdFicha}.txt`
-                                  )
-                                }
-                              >
-                                Descargar
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 </div>
 
