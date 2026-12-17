@@ -87,7 +87,7 @@ export const agendaApi = {
       body: JSON.stringify({ fechaHora, duracionMinutos })
     }),
   reprogramar: (solicitudId, fechaHora, duracionMinutos = 45) =>
-    request(`/solicitudes/${solicitudId}/agenda`, {
+    request(`/solicitudes/${solicitudId}/agenda/reprogramar`, {
       method: "PUT",
       body: JSON.stringify({ fechaHora, duracionMinutos })
     })

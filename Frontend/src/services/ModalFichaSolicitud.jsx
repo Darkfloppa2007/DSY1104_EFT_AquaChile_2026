@@ -1,11 +1,29 @@
 import { useEffect, useState } from "react";
-import { iaApi, solicitudesApi } from "../services/api";
+import { iaApi, postulacionesApi, solicitudesApi } from "../services/api";
+import AgendaMeetBlock from "../components/AgendaMeetBlock";
+
+function construirNombreCarpeta(candidato, postulanteId, solicitudId) {
+  const base = (candidato || "postulante")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+  const sufijo = String(postulanteId ?? solicitudId ?? "0000")
+    .padStart(8, "0")
+    .slice(-8);
+  return `${base || "postulante"}_${sufijo}`;
+}
 
 function ModalFichaSolicitud({ solicitud, onClose, onEliminada }) {
   const [pidiendoConfirmacion, setPidiendoConfirmacion] = useState(false);
   const [textoConfirmacion, setTextoConfirmacion] = useState("");
   const [eliminando, setEliminando] = useState(false);
   const [error, setError] = useState("");
+
+  const [descargandoCv, setDescargandoCv] = useState(false);
+  const [mensajeCv, setMensajeCv] = useState("");
+  const [errorCv, setErrorCv] = useState("");
 
   const [analisisIa, setAnalisisIa] = useState(null);
   const [cargandoIa, setCargandoIa] = useState(false);
@@ -15,6 +33,9 @@ function ModalFichaSolicitud({ solicitud, onClose, onEliminada }) {
     setPidiendoConfirmacion(false);
     setTextoConfirmacion("");
     setError("");
+    setDescargandoCv(false);
+    setMensajeCv("");
+    setErrorCv("");
     setAnalisisIa(null);
     setCargandoIa(false);
     setErrorIa("");
@@ -23,7 +44,17 @@ function ModalFichaSolicitud({ solicitud, onClose, onEliminada }) {
   if (!solicitud) return null;
 
   const postulacionId =
-    solicitud.postulacionId ?? solicitud.postulacion?.id ?? null;
+    solicitud.postulacionId ??
+    solicitud.idPostulacion ??
+    solicitud.postulacion?.id ??
+    null;
+
+  const postulanteId =
+    solicitud.postulanteId ??
+    solicitud.postulacion?.postulante?.id ??
+    solicitud.postulacion?.postulanteId ??
+    postulacionId;
+
   const candidato =
     solicitud.candidato ||
     solicitud.postulacion?.postulante?.nombreCompleto ||
@@ -46,6 +77,39 @@ function ModalFichaSolicitud({ solicitud, onClose, onEliminada }) {
     solicitud.resultado || solicitud.resultadoCategoria || "Pendiente";
   const observaciones = solicitud.observaciones || "Sin observaciones.";
   const puedeConfirmar = textoConfirmacion.trim() === "Si";
+
+  const carpetaPrivada =
+    solicitud.carpetaPrivada ||
+    solicitud.carpetaPostulante ||
+    construirNombreCarpeta(candidato, postulanteId, solicitud.id);
+
+  const handleDescargarCv = async () => {
+    if (!postulanteId) {
+      setErrorCv("No se encontró un identificador de postulante/CV asociado.");
+      return;
+    }
+
+    setDescargandoCv(true);
+    setErrorCv("");
+    setMensajeCv("");
+    try {
+      const blob = await postulacionesApi.descargarCvBlob(postulanteId);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      const nombreLimpio = candidato.toLowerCase().replace(/\s+/g, "_");
+      link.download = `CV_${nombreLimpio}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setMensajeCv(`CV de ${candidato} descargado correctamente.`);
+    } catch (err) {
+      setErrorCv(err.message || "No se pudo descargar el CV del postulante.");
+    } finally {
+      setDescargandoCv(false);
+    }
+  };
 
   const handleConfirmarEliminacion = async () => {
     if (!puedeConfirmar) return;
@@ -192,6 +256,50 @@ function ModalFichaSolicitud({ solicitud, onClose, onEliminada }) {
                 <strong>Observaciones:</strong> {observaciones}
               </p>
 
+              {/* Bloque Entrevista / Google Meet */}
+              <AgendaMeetBlock solicitudId={solicitud.id} />
+
+              {/* Bloque Expediente y carpeta privada del postulante */}
+              <div className="border rounded p-3 mt-3 mb-3 bg-white">
+                <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-2">
+                  <div>
+                    <h6 className="fw-bold mb-1">
+                      Expediente y carpeta privada del postulante
+                    </h6>
+                    <p className="small text-secondary mb-0">
+                      <strong>Carpeta:</strong>{" "}
+                      <code className="text-danger">{carpetaPrivada}</code>
+                    </p>
+                  </div>
+                  <div className="d-flex flex-wrap align-items-center gap-2">
+                    <span className="badge bg-light text-dark border">
+                      Acceso restringido · Uso con datos ficticios
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary"
+                      onClick={handleDescargarCv}
+                      disabled={descargandoCv || !postulanteId}
+                    >
+                      {descargandoCv ? "Descargando CV..." : "Descargar CV"}
+                    </button>
+                  </div>
+                </div>
+
+                {mensajeCv && (
+                  <div className="alert alert-success py-2 mt-2 mb-0 small">
+                    {mensajeCv}
+                  </div>
+                )}
+
+                {errorCv && (
+                  <div className="alert alert-danger py-2 mt-2 mb-0 small">
+                    {errorCv}
+                  </div>
+                )}
+              </div>
+
+              {/* Bloque Asistencia IA */}
               <div className="border rounded p-3 bg-light">
                 <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
                   <div>

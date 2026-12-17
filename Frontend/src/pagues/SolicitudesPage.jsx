@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { iaApi, ofertasApi, postulacionesApi, solicitudesApi } from "../services/api";
 import { FAMILIAS_CARGO } from "../data/acuachileData";
+import AgendaMeetBlock from "../components/AgendaMeetBlock";
 
 const CARGOS_EXCEL_BASE = [
   { id: "excel-1", cargo: "Líder Desarrollo Producción", familiaCargo: "Profesional A" },
@@ -733,6 +734,72 @@ function SolicitudesPage() {
                     <strong>Observaciones:</strong>{" "}
                     {solicitudFicha.observaciones || "Sin observaciones."}
                   </p>
+                  <AgendaMeetBlock solicitudId={solicitudFicha.id} />
+
+                  <div className="border rounded p-3 mt-3 mb-3 bg-white">
+                    <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-2">
+                      <div>
+                        <h6 className="fw-bold mb-1">
+                          Expediente y carpeta privada del postulante
+                        </h6>
+                        <p className="small text-secondary mb-0">
+                          <strong>Carpeta:</strong>{" "}
+                          <code className="text-danger">
+                              {(
+                              solicitudFicha.postulacion?.postulante?.nombreCompleto || "postulante"
+                            )
+                              .toLowerCase()
+                              .normalize("NFD")
+                              .replace(/[\u0300-\u036f]/g, "")
+                              .replace(/[^a-z0-9]+/g, "_")
+                              .replace(/^_|_$/g, "")}_{String(
+                              solicitudFicha.postulacion?.postulante?.id ??
+                              postulacionIdFicha ??
+                              solicitudFicha.id ??
+                              "0000"
+                            )
+                              .padStart(8, "0")
+                              .slice(-8)}
+                          </code>
+                        </p>
+                      </div>
+                      <div className="d-flex flex-wrap align-items-center gap-2">
+                        <span className="badge bg-light text-dark border">
+                          Acceso restringido · Uso con datos ficticios
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          disabled={
+                            !(
+                              solicitudFicha.postulacion?.postulante?.id ??
+                              postulacionIdFicha
+                            )
+                          }
+                          onClick={async () => {
+                            const idPostulante =
+                              solicitudFicha.postulacion?.postulante?.id ?? postulacionIdFicha;
+                            if (!idPostulante) return;
+                            const blob = await postulacionesApi.descargarCvBlob(idPostulante);
+                            const url = window.URL.createObjectURL(blob);
+                            const a = document.createElement("a");
+                              a.href = url;
+                              a.download = `CV_${(
+                              solicitudFicha.postulacion?.postulante?.nombreCompleto || "postulante"
+                            )
+                              .toLowerCase()
+                              .replace(/\s+/g, "_")}.pdf`;
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            window.URL.revokeObjectURL(url);
+                          }}  
+                        >
+                          Descargar CV
+                        </button>
+                      </div>
+                    </div>
+                  </div>
 
                   <div className="border rounded p-3 bg-light">
                     <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
